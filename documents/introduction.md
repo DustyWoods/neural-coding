@@ -4,6 +4,10 @@
 `notebooks/`下使用ipyter notebook完成三个主要实验的数据分析
 `report/`下存放总结报告（maybe）和汇报ppt
 
+# 虚拟环境
+
+项目初始化使用的`uv`进行管理，后续会同步更新`requirment.txt`
+
 # 工作划分
 
 | 工作 | 成员 |
