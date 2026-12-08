@@ -8,6 +8,7 @@
 
 - [实验大纲](documents/outline.md)包含研究问题、共用实验设置、分析方法和图表要求。
 - [项目协作说明](documents/introduction.md)包含目录约定、环境管理、工作分工和交付物。
+- [三项主实验结果](report/results.md)汇总实测指标、图表和分析局限。
 
 ## 训练共用 MNIST 模型
 
