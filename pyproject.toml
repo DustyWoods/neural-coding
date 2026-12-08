@@ -1,0 +1,14 @@
+[project]
+name = "neural-coding"
+version = "0.1.0"
+description = "This is a valut for neuroscience course project."
+readme = "README.md"
+authors = [
+    { name = "dustywoods", email = "dustywoods.zhou@qq.com" }
+]
+requires-python = ">=3.12"
+dependencies = []
+
+[build-system]
+requires = ["uv_build>=0.13.13,<0.14.0"]
+build-backend = "uv_build"
