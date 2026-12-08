@@ -62,14 +62,15 @@ def _extract(
     indices: Tensor,
     source: str,
     batch_size: int,
+    device: torch.device,
 ) -> dict[str, str | Tensor]:
     model.eval()
     loader = DataLoader(Subset(dataset, indices.tolist()), batch_size=batch_size)
     activations, logits, labels = [], [], []
     for images, targets in loader:
-        responses = model.hidden(images)
-        activations.append(responses)
-        logits.append(model.output(responses))
+        responses = model.hidden(images.to(device))
+        activations.append(responses.cpu())
+        logits.append(model.output(responses).cpu())
         labels.append(targets)
     return {
         "source": source,
@@ -90,16 +91,32 @@ def main() -> None:
     parser.add_argument("--epochs", type=int, default=10)
     parser.add_argument("--batch-size", type=int, default=256)
     parser.add_argument("--learning-rate", type=float, default=0.001)
+    parser.add_argument(
+        "--device",
+        choices=("auto", "cuda", "cpu"),
+        default="auto",
+        help="training and activation device (default: CUDA if available, else CPU)",
+    )
     args = parser.parse_args()
     if args.epochs < 1 or args.batch_size < 1:
         parser.error("epochs and batch size must be positive")
     if not 0 < args.learning_rate < float("inf"):
         parser.error("learning rate must be positive and finite")
 
+    cuda_available = torch.cuda.is_available()
+    if args.device == "cuda" and not cuda_available:
+        parser.error(
+            "CUDA is unavailable. Check the NVIDIA driver and install --extra cuda."
+        )
+    use_cuda = args.device == "cuda" or (args.device == "auto" and cuda_available)
+    device = torch.device("cuda:0" if use_cuda else "cpu")
+    device_name = torch.cuda.get_device_name(device) if use_cuda else "CPU"
+    print(f"Training on {device} ({device_name})")
+
     official_train = _load_mnist(args.data_root, train=True)
     training, calibration = stratified_split(official_train.tensors[1], args.split_seed)
     torch.manual_seed(args.training_seed)
-    model = MNISTMLP()
+    model = MNISTMLP().to(device)
     optimizer = torch.optim.Adam(model.parameters(), lr=args.learning_rate)
     loader = DataLoader(
         Subset(official_train, training.tolist()),
@@ -110,18 +127,32 @@ def main() -> None:
 
     model.train()
     for epoch in range(args.epochs):
-        total_loss = 0.0
+        total_loss = torch.zeros((), device=device)
         for images, labels in loader:
+            images = images.to(device)
+            labels = labels.to(device)
             optimizer.zero_grad()
             loss = nn.functional.cross_entropy(model(images), labels)
             loss.backward()
             optimizer.step()
-            total_loss += loss.item() * len(labels)
-        print(f"Epoch {epoch + 1}/{args.epochs}: loss={total_loss / len(training):.4f}")
+            # Read the loss once per epoch to avoid synchronizing CUDA every batch.
+            total_loss += loss.detach() * len(labels)
+        average_loss = total_loss.item() / len(training)
+        print(f"Epoch {epoch + 1}/{args.epochs}: loss={average_loss:.4f}")
 
     official_test = _load_mnist(args.data_root, train=False)
     test = torch.arange(len(official_test))
-    state_dict = model.state_dict()
+    splits = {
+        "train": _extract(
+            model, official_train, training, "train", args.batch_size, device
+        ),
+        "calibration": _extract(
+            model, official_train, calibration, "train", args.batch_size, device
+        ),
+        "test": _extract(model, official_test, test, "test", args.batch_size, device),
+    }
+    # Keep artifacts portable to CPU-only analysis environments.
+    state_dict = model.cpu().state_dict()
     checkpoint = io.BytesIO()
     torch.save(state_dict, checkpoint)
     artifact = {
@@ -133,19 +164,13 @@ def main() -> None:
             "epochs": args.epochs,
             "batch_size": args.batch_size,
             "learning_rate": args.learning_rate,
+            "device": str(device),
+            "device_name": device_name,
             "optimizer": "Adam",
             "calibration_fraction": 0.1,
             "preprocessing": "flatten 28x28, cast to float32, divide by 255",
         },
-        "splits": {
-            "train": _extract(
-                model, official_train, training, "train", args.batch_size
-            ),
-            "calibration": _extract(
-                model, official_train, calibration, "train", args.batch_size
-            ),
-            "test": _extract(model, official_test, test, "test", args.batch_size),
-        },
+        "splits": splits,
     }
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with NamedTemporaryFile(dir=args.output.parent, delete=False) as temporary_file:

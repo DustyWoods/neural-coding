@@ -11,11 +11,18 @@
 
 ## 训练共用 MNIST 模型
 
-在仓库根目录运行以下命令。第一次运行会将 MNIST 下载到 `data/`。
+在带有兼容 NVIDIA 驱动的 Windows 或 Linux 机器上，从仓库根目录运行以下命令。`cuda` 额外依赖安装锁定的 CUDA 13.2 版 PyTorch。第一次运行会将 MNIST 下载到 `data/`。
+
+```sh
+uv sync --locked --extra cuda
+uv run --locked --extra cuda python -m neural_coding.train
+```
+
+训练入口检测到 CUDA 时会使用 GPU 训练并提取激活，否则使用 CPU。`--device cuda` 要求 CUDA 可用，`--device cpu` 强制使用 CPU。CPU 环境可直接运行以下命令。
 
 ```sh
 uv sync --locked
 uv run --locked python -m neural_coding.train
 ```
 
-默认使用划分种子 42、训练种子 43，在 CPU 上用 Adam 训练 10 轮，批大小为 256，学习率为 0.001。输出文件为 `artifacts/mnist_mlp.pt`。通过 `--help` 查看可调整的设置。
+默认使用划分种子 42、训练种子 43，用 Adam 训练 10 轮，批大小为 256，学习率为 0.001。输出文件为 `artifacts/mnist_mlp.pt`，其中记录实际使用的设备。通过 `--help` 查看可调整的设置。

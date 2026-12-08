@@ -27,7 +27,7 @@ calibration = artifact["splits"]["calibration"]
 test = artifact["splits"]["test"]
 ```
 
-文件保存模型权重 `model_state_dict`、权重标识 `checkpoint_id`、随机种子及预处理等配置 `config`，以及 `splits` 中的 `train`、`calibration`、`test` 三个划分。每个划分中的 `indices`、`labels`、`activations` 和 `logits` 均按同一行序排列。样本 ID 由 `source`（MNIST 官方 `train` 或 `test`）和 `indices`（官方数据中的零基索引）组成。
+文件保存模型权重 `model_state_dict`、权重标识 `checkpoint_id`、随机种子、预处理及训练设备等配置 `config`，以及 `splits` 中的 `train`、`calibration`、`test` 三个划分。导出的张量均可在 CPU 上读取。每个划分中的 `indices`、`labels`、`activations` 和 `logits` 均按同一行序排列。样本 ID 由 `source`（MNIST 官方 `train` 或 `test`）和 `indices`（官方数据中的零基索引）组成。
 
 `activations` 的形状为 `(样本数, 128)`，列按二号隐藏层的神经元索引排列，记录 ReLU 后的响应。`logits` 的形状为 `(样本数, 10)`，列对应数字 0 至 9。
 
