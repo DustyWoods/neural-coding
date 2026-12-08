@@ -26,3 +26,13 @@ uv run --locked python -m neural_coding.train
 ```
 
 默认使用划分种子 42、训练种子 43，用 Adam 训练 10 轮，批大小为 256，学习率为 0.001。输出文件为 `artifacts/mnist_mlp.pt`，其中记录实际使用的设备。通过 `--help` 查看可调整的设置。
+
+## 运行解码实验
+
+生成共用激活文件后，在仓库根目录执行[解码 Notebook](notebooks/decoding.ipynb)。
+
+```sh
+uv run --locked --group notebooks python -m nbconvert --to notebook --execute --output-dir artifacts/decoding --output decoding.executed.ipynb notebooks/decoding.ipynb
+```
+
+已安装 CUDA 训练依赖时，在 `--group notebooks` 前加 `--extra cuda` 以沿用该环境。Notebook 将执行结果、准确率图和混淆矩阵写入 `artifacts/decoding/`。
